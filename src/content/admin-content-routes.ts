@@ -6,6 +6,7 @@ import {
   recordAdminAudit,
   requireAdminSession,
 } from "../security/admin-middleware";
+import { generateProjectMediaUploadSignature } from "../services/media.service";
 
 export const adminContentRouter = Router();
 
@@ -571,6 +572,23 @@ adminContentRouter.delete(
     } catch (err) {
       console.error("Delete project error:", err);
       return res.status(500).json({ error: { message: "Failed to delete project." } });
+    }
+  },
+);
+
+adminContentRouter.post(
+  "/media-signature",
+  requireAdminSession(["SUPER_ADMIN", "EDITOR"]),
+  async (req: AuthenticatedAdminRequest, res: Response) => {
+    try {
+      const fileName = typeof req.body?.fileName === "string" ? req.body.fileName : undefined;
+      const sig = generateProjectMediaUploadSignature(fileName);
+      return res.json(sig);
+    } catch (err: any) {
+      console.error("Project media signature error:", err);
+      return res.status(500).json({
+        error: { message: err?.message || "Failed to generate Cloudinary upload signature." },
+      });
     }
   },
 );

@@ -126,6 +126,41 @@ export function generateResumeUploadSignature(fileName?: string) {
   };
 }
 
+export function generateProjectMediaUploadSignature(fileName?: string) {
+  const config = cloudinary.config();
+  if (!config.cloud_name || !config.api_key || !config.api_secret) {
+    throw new Error("Cloudinary credentials are not configured on the server.");
+  }
+
+  const timestamp = Math.round(Date.now() / 1000);
+  const rawBase = (fileName || "project-cover").replace(/\.[^/.]+$/, "");
+  const safeBase = rawBase.replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "project-cover";
+  const folder = "devcore/projects";
+  const publicId = `${safeBase}_${Date.now()}`;
+  const allowedFormats = ["jpg", "jpeg", "png", "webp", "gif", "avif"].join(",");
+
+  const paramsToSign = {
+    allowed_formats: allowedFormats,
+    folder,
+    public_id: publicId,
+    timestamp,
+  };
+
+  const signature = cloudinary.utils.api_sign_request(paramsToSign, config.api_secret);
+
+  return {
+    signature,
+    timestamp,
+    apiKey: config.api_key,
+    cloudName: config.cloud_name,
+    folder,
+    publicId,
+    allowedFormats,
+    maxFileSizeBytes: 25 * 1024 * 1024,
+    uploadUrl: `https://api.cloudinary.com/v1_1/${config.cloud_name}/image/upload`,
+  };
+}
+
 export async function downloadResumeFromCloudinaryUrl(fileUrl: string): Promise<{
   buffer: Buffer;
   contentType: string;
