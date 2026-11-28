@@ -391,11 +391,29 @@ adminContentRouter.post(
   requireAdminSession(["SUPER_ADMIN", "EDITOR"]),
   async (req: AuthenticatedAdminRequest, res: Response) => {
     try {
-      const { name, tagline, description, category, techStack, liveUrl, coverImage, featuredOnHome } = req.body || {};
+      const {
+        name,
+        slug: requestedSlug,
+        tagline,
+        description,
+        category,
+        badge,
+        launchDate,
+        techStack,
+        metrics,
+        liveUrl,
+        coverImage,
+        caseStudySlug,
+        featuredOnHome,
+      } = req.body || {};
       if (!name?.trim() || !tagline?.trim()) {
         return res.status(400).json({ error: { message: "Name and tagline are required." } });
       }
-      const baseSlug = String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const baseSlug = String(requestedSlug || name)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
       const existing = await prisma.showcaseProduct.findUnique({ where: { slug: baseSlug } });
       const slug = existing ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug || `launch-${Date.now()}`;
 
@@ -404,6 +422,10 @@ adminContentRouter.post(
       const tags = Array.isArray(techStack)
         ? techStack.map((t) => String(t).trim()).filter(Boolean)
         : String(techStack || "").split(",").map((t) => t.trim()).filter(Boolean);
+
+      const normalizedBadge =
+        badge === "BETA" || badge === "UPDATED" || badge === "NEW" ? badge : "NEW";
+      const isFlagship = badge === "FLAGSHIP" || featuredOnHome !== false;
 
       const created = await prisma.showcaseProduct.create({
         data: {
@@ -417,12 +439,14 @@ adminContentRouter.post(
           coverImageWidth: 1200,
           coverImageHeight: 675,
           coverImageAlt: String(name).trim(),
+          galleryImages: Array.isArray(metrics) ? metrics : undefined,
           category: mappedCat,
           techTags: tags,
           liveUrl: String(liveUrl || "https://dev-core-solutions-frontend.vercel.app").trim(),
-          badge: "NEW",
-          launchDate: new Date(),
-          featuredOnHome: featuredOnHome !== undefined ? Boolean(featuredOnHome) : true,
+          caseStudyId: caseStudySlug ? String(caseStudySlug).trim() : slug,
+          badge: normalizedBadge,
+          launchDate: launchDate ? new Date(launchDate) : new Date(),
+          featuredOnHome: isFlagship,
           status: "PUBLISHED",
           publishedAt: new Date(),
           authorId: req.authUser!.id,
@@ -476,11 +500,27 @@ adminContentRouter.post(
   requireAdminSession(["SUPER_ADMIN", "EDITOR"]),
   async (req: AuthenticatedAdminRequest, res: Response) => {
     try {
-      const { title, summary, category, techStack, challenge, solution, features, liveUrl, coverImage } = req.body || {};
+      const {
+        title,
+        slug: requestedSlug,
+        summary,
+        category,
+        techStack,
+        challenge,
+        solution,
+        features,
+        metrics,
+        liveUrl,
+        coverImage,
+      } = req.body || {};
       if (!title?.trim() || !summary?.trim()) {
         return res.status(400).json({ error: { message: "Project title and summary are required." } });
       }
-      const baseSlug = String(title).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const baseSlug = String(requestedSlug || title)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
       const existing = await prisma.project.findUnique({ where: { slug: baseSlug } });
       const slug = existing ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug || `project-${Date.now()}`;
 
@@ -491,7 +531,7 @@ adminContentRouter.post(
         : String(techStack || "").split(",").map((t) => t.trim()).filter(Boolean);
       const featList = Array.isArray(features)
         ? features.map((f) => String(f).trim()).filter(Boolean)
-        : String(features || "").split(",").map((f) => f.trim()).filter(Boolean);
+        : String(features || "").split("\n").map((f) => f.trim()).filter(Boolean);
 
       const created = await prisma.project.create({
         data: {
@@ -505,6 +545,7 @@ adminContentRouter.post(
           challenge: challenge ? String(challenge).trim() : String(summary).trim(),
           solution: solution ? String(solution).trim() : String(summary).trim(),
           features: featList,
+          metrics: Array.isArray(metrics) ? metrics : undefined,
           liveUrl: liveUrl ? String(liveUrl).trim() : null,
           featured: true,
           status: "PUBLISHED",
