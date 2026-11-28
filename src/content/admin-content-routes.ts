@@ -462,6 +462,64 @@ adminContentRouter.post(
   },
 );
 
+adminContentRouter.patch(
+  "/showcase/:id",
+  requireAdminSession(["SUPER_ADMIN", "EDITOR"]),
+  async (req: AuthenticatedAdminRequest, res: Response) => {
+    try {
+      const id = String(req.params.id || "");
+      const {
+        name,
+        tagline,
+        description,
+        category,
+        badge,
+        launchDate,
+        techStack,
+        metrics,
+        liveUrl,
+        coverImage,
+        caseStudySlug,
+        featuredOnHome,
+      } = req.body || {};
+
+      const data: Record<string, any> = {};
+      if (typeof name === "string" && name.trim()) data.name = name.trim();
+      if (typeof tagline === "string" && tagline.trim()) data.tagline = tagline.trim();
+      if (typeof description === "string") {
+        const desc = description.trim();
+        data.shortDescription = desc;
+        data.fullDescription = desc;
+      }
+      if (typeof category === "string" && category.trim()) {
+        data.category = LABEL_TO_CATEGORY[category.trim().toLowerCase()] || "SAAS";
+      }
+      if (typeof badge === "string" && badge.trim()) {
+        data.badge = badge.trim().toUpperCase();
+      }
+      if (typeof launchDate === "string" && launchDate.trim()) {
+        data.launchDate = new Date(launchDate);
+      }
+      if (techStack !== undefined) {
+        data.techTags = Array.isArray(techStack)
+          ? techStack.map((t) => String(t).trim()).filter(Boolean)
+          : String(techStack || "").split(",").map((t) => t.trim()).filter(Boolean);
+      }
+      if (Array.isArray(metrics)) data.galleryImages = metrics;
+      if (liveUrl !== undefined) data.liveUrl = liveUrl ? String(liveUrl).trim() : null;
+      if (coverImage !== undefined) data.coverImageUrl = coverImage ? String(coverImage).trim() : null;
+      if (caseStudySlug !== undefined) data.caseStudyId = caseStudySlug ? String(caseStudySlug).trim() : null;
+      if (typeof featuredOnHome === "boolean") data.featuredOnHome = featuredOnHome;
+
+      const updated = await prisma.showcaseProduct.update({ where: { id }, data });
+      return res.json({ item: updated });
+    } catch (err) {
+      console.error("Update showcase error:", err);
+      return res.status(500).json({ error: { message: "Failed to update launch." } });
+    }
+  },
+);
+
 adminContentRouter.delete(
   "/showcase/:id",
   requireAdminSession(["SUPER_ADMIN", "EDITOR"]),
@@ -557,6 +615,56 @@ adminContentRouter.post(
     } catch (err) {
       console.error("Create project error:", err);
       return res.status(500).json({ error: { message: "Failed to create project." } });
+    }
+  },
+);
+
+adminContentRouter.patch(
+  "/projects/:id",
+  requireAdminSession(["SUPER_ADMIN", "EDITOR"]),
+  async (req: AuthenticatedAdminRequest, res: Response) => {
+    try {
+      const id = String(req.params.id || "");
+      const {
+        title,
+        summary,
+        category,
+        techStack,
+        challenge,
+        solution,
+        features,
+        metrics,
+        liveUrl,
+        coverImage,
+      } = req.body || {};
+
+      const data: Record<string, any> = {};
+      if (typeof title === "string" && title.trim()) data.title = title.trim();
+      if (typeof summary === "string" && summary.trim()) data.summary = summary.trim();
+      if (typeof category === "string" && category.trim()) {
+        data.category = LABEL_TO_CATEGORY[category.trim().toLowerCase()] || "SAAS";
+      }
+      if (techStack !== undefined) {
+        data.techTags = Array.isArray(techStack)
+          ? techStack.map((t) => String(t).trim()).filter(Boolean)
+          : String(techStack || "").split(",").map((t) => t.trim()).filter(Boolean);
+      }
+      if (typeof challenge === "string") data.challenge = challenge.trim();
+      if (typeof solution === "string") data.solution = solution.trim();
+      if (features !== undefined) {
+        data.features = Array.isArray(features)
+          ? features.map((f) => String(f).trim()).filter(Boolean)
+          : String(features || "").split("\n").map((f) => f.trim()).filter(Boolean);
+      }
+      if (Array.isArray(metrics)) data.metrics = metrics;
+      if (liveUrl !== undefined) data.liveUrl = liveUrl ? String(liveUrl).trim() : null;
+      if (coverImage !== undefined) data.coverImageUrl = coverImage ? String(coverImage).trim() : null;
+
+      const updated = await prisma.project.update({ where: { id }, data });
+      return res.json({ item: updated });
+    } catch (err) {
+      console.error("Update project error:", err);
+      return res.status(500).json({ error: { message: "Failed to update project." } });
     }
   },
 );
